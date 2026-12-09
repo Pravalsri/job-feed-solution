@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fresher Jobs</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1a1d21; --muted:#667085; --accent:#4f46e5; --line:#e4e7ec; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111317; --card:#1b1e24; --text:#eef0f3; --muted:#9aa3b0; --accent:#8b8cf8; --line:#2a2e36; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  header { position:sticky; top:0; background:var(--bg); padding:12px 14px; border-bottom:1px solid var(--line); z-index:1; }
+  h1 { font-size:1.15rem; margin:0 0 10px; }
+  .controls { display:grid; gap:8px; }
+  input, select { width:100%; padding:12px; font-size:1rem; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--text); }
+  .row { display:flex; justify-content:space-between; align-items:center; margin-top:8px; min-height:32px; }
+  .count { color:var(--muted); font-size:.85rem; }
+  #clear { font-size:.85rem; padding:6px 12px; border-radius:99px; border:1px solid var(--line); background:var(--card); color:var(--accent); font-weight:600; cursor:pointer; }
+  input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  main { padding:12px 14px 40px; display:grid; gap:10px; max-width:720px; margin:0 auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .card h2 { font-size:1rem; margin:0 0 4px; }
+  .meta { color:var(--muted); font-size:.88rem; }
+  .tags { margin-top:8px; display:flex; gap:6px; flex-wrap:wrap; }
+  .tag { font-size:.78rem; padding:3px 8px; border-radius:99px; border:1px solid var(--line); }
+  a.apply { display:inline-block; margin-top:10px; color:var(--accent); font-weight:600; text-decoration:none; }
+  .msg { text-align:center; color:var(--muted); padding:30px 10px; }
+  @media (min-width:700px) { .controls { grid-template-columns: 2fr 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fresher jobs</h1>
+  <div class="controls">
+    <input id="q" type="search" placeholder="Search role, e.g. analyst" aria-label="Search role">
+    <select id="city" aria-label="Filter by city"><option value="">All cities</option></select>
+  </div>
+  <div class="row">
+    <span class="count" id="count"></span>
+    <button id="clear" type="button" hidden>Clear filters</button>
+  </div>
+</header>
+<main id="list"><div class="msg">Loading jobs…</div></main>
+<script src="feed.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let JOBS = [];
+
+  function card(j) {
+    const el = document.createElement("article");
+    el.className = "card";
+    const h = document.createElement("h2"); h.textContent = j.title;
+    const m = document.createElement("div"); m.className = "meta"; m.textContent = j.company + " · " + j.city;
+    const tags = document.createElement("div"); tags.className = "tags";
+    for (const t of [j.experience, "Posted " + j.posted_on]) {
+      const s = document.createElement("span"); s.className = "tag"; s.textContent = t; tags.appendChild(s);
+    }
+    const a = document.createElement("a"); a.className = "apply"; a.textContent = "View job →";
+    a.href = j.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    el.append(h, m, tags, a);
+    return el;
+  }
+
+  // Keep ?city=...&q=... in the address bar so a search can be shared or refreshed.
+  function syncUrl() {
+    const params = new URLSearchParams();
+    if ($("city").value) params.set("city", $("city").value);
+    if ($("q").value.trim()) params.set("q", $("q").value.trim());
+    const qs = params.toString();
+    history.replaceState(null, "", location.pathname + (qs ? "?" + qs : ""));
+    $("clear").hidden = !qs;
+  }
+
+  // Read ?city=...&q=... when the page opens and put the values back in the controls.
+  function restoreFromUrl() {
+    const params = new URLSearchParams(location.search);
+    $("q").value = params.get("q") || "";
+    $("city").value = params.get("city") || "";   // unknown city -> falls back to "All cities"
+  }
+
+  function render() {
+    const res = search(JOBS, { city: $("city").value, q: $("q").value });
+    const list = $("list");
+    list.replaceChildren();
+    $("count").textContent = res.length + (res.length === 1 ? " job" : " jobs");
+    syncUrl();
+    if (!res.length) {
+      const d = document.createElement("div"); d.className = "msg"; d.textContent = "No jobs match. Try a different city or keyword.";
+      list.appendChild(d); return;
+    }
+    list.append(...res.map(card));
+  }
+
+  fetch("data/jobs.json")
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then((data) => {
+      JOBS = data;
+      const cities = [...new Set(search(JOBS).map((j) => j.city))].sort();
+      for (const c of cities) { const o = document.createElement("option"); o.value = c; o.textContent = c; $("city").appendChild(o); }
+      restoreFromUrl();
+      render();
+    })
+    .catch(() => {
+      $("list").innerHTML = "";
+      const d = document.createElement("div"); d.className = "msg";
+      d.textContent = "Could not load data/jobs.json. Open this page through a web server or GitHub Pages, not by double-clicking the file.";
+      $("list").appendChild(d);
+    });
+
+  let t; $("q").addEventListener("input", () => { clearTimeout(t); t = setTimeout(render, 150); });
+  $("city").addEventListener("change", render);
+  $("clear").addEventListener("click", () => { $("q").value = ""; $("city").value = ""; render(); $("q").focus(); });
+</script>
+</body>
+</html>
