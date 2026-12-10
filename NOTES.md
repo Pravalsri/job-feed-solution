@@ -1,9 +1,19 @@
 # NOTES
-- Broke 1: `min_years` took the LAST number, so "0-2 yrs" -> 2 and "1-3 years" -> 3; freshers were dropped. Now takes the lowest number.
-- Broke 2: `normalize_city` looked up aliases case-sensitively ("Bangalore" missed). Now lowercases for lookup and collapses spaces.
-- Broke 3: `dedupe` compared raw strings, so "DATA ANALYST"/"pune" duplicates survived. Key is now lowercased company+title+normalised city; URL is ignored so utm params can't cause dupes.
-- Added `search()` (city, role_contains, fresher_only=True), newest first, plus FastAPI `GET /jobs?city=&q=` in app.py. Search also dedupes and normalises, so raw or cleaned input both work.
-- Added tests/test_search.py (8 tests); original tests untouched. 12/12 pass.
-- Threw away: stripping utm params from output URLs (didn't want to change data the spec didn't mention).
-- Also added a static frontend (index.html + feed.js) that reuses the same rules in JS; same counts as the Python . Filters sync to the URL  and there is a Clear button; checked in headless Chromium at 360px.
-- Not done: <deployment status: fill in honestly>. Ties on posted_on keep file order; no pagination; bad dates aren't validated.
+
+Track: frontend was my main focus. I also fixed the Python module and added a search function.
+
+What broke
+1. min_years read the last number in the experience text, so "0-2 yrs" counted as 2 and fresher jobs were dropped. It now uses the smallest number.
+2. normalize_city only matched "bangalore" in lowercase, so "Bangalore" kept the wrong name. It now lowercases the text before the lookup.
+3. dedupe compared company, title and city exactly as typed, so "DATA ANALYST" / "pune" counted as a different job. It now ignores case, extra spaces and the URL.
+
+What I added: search() in jobfeed/feed.py, and a mobile-first page (index.html + feed.js) with keyword and city filters. Filters are saved in the URL, and there is a Clear filters button. Live on GitHub Pages.
+
+How I worked: I used Claude to help find the bugs and write the search function and the page. I ran the tests myself (12 passed), ran the page locally, and deployed it to GitHub Pages. I uploaded the repo myself.
+
+What I did not do: No pagination. I tested on my device , not on Safari.
+
+Prompts that Iused 
+1-define the task , guide me to create it , let me know about this company and all things
+2- I had read the whole code i a giving you my dear claude and I am also adding what are the possible bugs accoding to me let me know they are right or wrong and in case they are wrong let me know correct one 
+3-Guide me with regard of deloyment and other best thing that i should edt here so that we can solve this make it far better than other 
